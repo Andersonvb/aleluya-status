@@ -1,0 +1,141 @@
+// Modelo de datos de la Status Page de Aleluya.
+//
+// Notas de diseño:
+// - En dev usamos SQLite para cero configuración. Para producción (Aleluya usa
+//   PostgreSQL) cambia `provider = "postgresql"` y ajusta DATABASE_URL.
+// - Los enums se modelan como String porque SQLite no soporta enums nativos.
+//   Los valores válidos viven centralizados en src/lib/status.ts (fuente de verdad).
+// - Ids como cuid() (equivalente práctico a los UUID que usa el backend de Aleluya).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // TODO(prod): cambiar a "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Usuario administrador de la status page.
+/// TODO(prod): cuando USE_ALELUYA_AUTH=true la sesión se validará contra el API
+/// de Aleluya (rol superadmin de OrganizerAccess) y esta tabla queda como fallback.
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// Un componente/servicio evaluado en la status page (ej: "Nómina electrónica").
+model Component {
+  id          String  @id @default(cuid())
+  /// slug estable usado en URLs/health-checks, ej: "electronic-payroll".
+  key         String  @unique
+  name        String
+  description String?
+  /// Agrupación visual en la página pública (ver ComponentGroup en src/lib/status.ts).
+  group       String
+  /// Estado actual. Ver COMPONENT_STATUSES en src/lib/status.ts.
+  status      String  @default("operational")
+  /// Orden de despliegue dentro de su grupo.
+  position    Int     @default(0)
+  /// Permite ocultar un componente de la vista pública sin borrarlo.
+  isVisible   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  statusChanges ComponentStatusChange[]
+  incidents     Incident[]              @relation("IncidentComponents")
+  maintenances  Maintenance[]           @relation("MaintenanceComponents")
+
+  @@index([group, position])
+}
+
+/// Historial inmutable de cambios de estado de un componente (auditoría).
+model ComponentStatusChange {
+  id          String  @id @default(cuid())
+  componentId String
+  component   Component @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  fromStatus  String?
+  toStatus    String
+  note        String?
+  /// Email/nombre del admin que hizo el cambio (si está disponible).
+  actor       String?
+
+  createdAt DateTime @default(now())
+
+  @@index([componentId, createdAt])
+}
+
+/// Un incidente que afecta a uno o varios componentes.
+model Incident {
+  id     String @id @default(cuid())
+  title  String
+  /// Ciclo de vida: investigating | identified | monitoring | resolved.
+  status String @default("investigating")
+  /// Impacto: none | minor | major | critical.
+  impact String @default("minor")
+
+  startedAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  updates    IncidentUpdate[]
+  components Component[]      @relation("IncidentComponents")
+
+  @@index([status, startedAt])
+}
+
+/// Cada actualización/nota publicada dentro de un incidente (timeline público).
+model IncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  /// Estado del incidente en el momento de esta actualización.
+  status     String
+  body       String
+  actor      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([incidentId, createdAt])
+}
+
+/// Mantenimiento programado sobre uno o varios componentes.
+model Maintenance {
+  id          String @id @default(cuid())
+  title       String
+  description String?
+  /// scheduled | in_progress | completed.
+  status      String @default("scheduled")
+
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  updates    MaintenanceUpdate[]
+  components  Component[]         @relation("MaintenanceComponents")
+
+  @@index([status, scheduledStart])
+}
+
+/// Actualizaciones dentro de un mantenimiento programado.
+model MaintenanceUpdate {
+  id            String      @id @default(cuid())
+  maintenanceId String
+  maintenance   Maintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  status        String
+  body          String
+  actor         String?
+
+  createdAt DateTime @default(now())
+
+  @@index([maintenanceId, createdAt])
+}

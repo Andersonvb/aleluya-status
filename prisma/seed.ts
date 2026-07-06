@@ -127,11 +127,18 @@ const COMPONENTS: Array<{
     position: 0,
   },
   {
+    key: 'enlace-operativo',
+    name: 'Enlace Operativo',
+    description: 'Planilla y pago de seguridad social vía Enlace Operativo (PILA).',
+    group: 'Aportes y seguridad social',
+    position: 1,
+  },
+  {
     key: 'social-security',
     name: 'Seguridad social',
     description: 'Cálculo de aportes (EPS, pensión, ARL, caja de compensación).',
     group: 'Aportes y seguridad social',
-    position: 1,
+    position: 2,
   },
 
   // ── Comunicaciones ─────────────────────────────────────────────────────────

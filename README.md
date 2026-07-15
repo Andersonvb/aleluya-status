@@ -7,6 +7,10 @@ patrones de componentes del frontend de Aleluya (`nominapp_react`).
 
 Inspirada en status pages como Stripe, GitHub, OpenAI o Atlassian.
 
+> 📐 **Documentación de arquitectura**: en [`.claude/diagrams/`](.claude/diagrams/)
+> hay diagramas (Mermaid) del proyecto — visión general, modelos de datos,
+> configuración de la BD y componentes de UI.
+
 ---
 
 ## Características
